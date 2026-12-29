@@ -5,3 +5,4 @@ mlruns/
 __pycache__/
 *.safetensors
 outputs/
+.env
