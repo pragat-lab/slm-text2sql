@@ -1,0 +1,6 @@
+dataset_id: gretelai/synthetic_text_to_sql
+seed: 42
+train_size: 5000
+val_size: 500
+test_size: 500
+output_dir: data
