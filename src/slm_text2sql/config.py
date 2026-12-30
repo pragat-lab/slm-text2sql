@@ -30,3 +30,17 @@ class EvalConfig(BaseModel):
     max_new_tokens: int
     num_shots: int
     seed: int
+
+class TrainConfig(BaseModel):
+    model_id: str
+    data_dir: Path
+    output_dir: Path
+    max_length: int
+    lora_r: int
+    lora_alpha: int
+    lora_dropout: float
+    epochs: int
+    learning_rate: float
+    batch_size: int
+    grad_accum: int
+    seed: int

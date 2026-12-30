@@ -132,6 +132,10 @@ few-shot. Peak GPU memory: ~3.1–3.2 GB.
    *generating* tokens, and few-shot answers are shorter (no fences or prose). Reading
    a long prompt on a GPU is cheap; writing each new token is the expensive part.
 
+**Why one run each is enough:** decoding is greedy (`do_sample=False`), so the model has
+no randomness and a re-run gives identical answers. With random sampling you'd need
+several runs and an average.
+
 **What fine-tuning has to do now:** few-shot already solves format, so fine-tuning must
 beat **63.8% execution accuracy** to be worth it. A secondary win: the fine-tuned model
 needs no examples in the prompt, so prompts are shorter and cheaper.
