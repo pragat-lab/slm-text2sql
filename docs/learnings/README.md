@@ -9,8 +9,8 @@ My notes from building this project, in plain words. One file per step.
 | 03 | [Splitting: train / validation / test](03-splits.md) | ✅ Done |
 | 04 | [Prompts and chat templates](04-prompts.md) | ✅ Done |
 | 05 | [Metrics: how answers are graded](05-metrics.md) | ✅ Done |
-| 06 | [Baselines: zero-shot and few-shot](06-baselines.md) | 🚧 In progress |
-| 07 | Fine-tuning with QLoRA | ⏳ |
+| 06 | [Baselines: zero-shot and few-shot](06-baselines.md) | ✅ Done |
+| 07 | [Fine-tuning with QLoRA](07-fine-tuning.md) | 🚧 In progress |
 | 08 | Error analysis | ⏳ |
 | 09 | Serving with FastAPI | ⏳ |
 
