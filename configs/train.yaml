@@ -1,0 +1,12 @@
+model_id: Qwen/Qwen2.5-1.5B-Instruct
+data_dir: data
+output_dir: outputs/qwen-text2sql-lora
+max_length: 1024
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+epochs: 2
+learning_rate: 2.0e-4
+batch_size: 4
+grad_accum: 4
+seed: 42
