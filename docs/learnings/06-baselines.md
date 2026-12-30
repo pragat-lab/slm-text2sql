@@ -4,7 +4,6 @@
 **Settings:** `configs/eval.yaml`
 **Run:** `uv run python -m slm_text2sql.eval --mode zeroshot` (or `fewshot`)
 
-> 🚧 In progress. Results get filled in after the Colab runs.
 
 ## Why a baseline?
 
@@ -110,8 +109,32 @@ Small details:
 
 | Model | Execution acc. | Valid SQL | Exact match | Clean | p95 latency |
 |---|---|---|---|---|---|
-| Qwen2.5-1.5B zero-shot | ? | ? | ? | ? | ? |
-| Qwen2.5-1.5B few-shot | ? | ? | ? | ? | ? |
+| Qwen2.5-1.5B zero-shot | 60.8% | 93.2% | 21.6% | 18.6% | 3.02 s |
+| Qwen2.5-1.5B few-shot (3) | 63.8% | 94.8% | 26.6% | 99.6% | 2.49 s |
+
+500 test questions, Colab T4, greedy decoding. p50 latency: 1.16 s zero-shot, 1.00 s
+few-shot. Peak GPU memory: ~3.1–3.2 GB.
+
+## What the numbers say
+
+1. **Exact match is far below execution accuracy** (21.6% vs 60.8%). About two-thirds of
+   correct answers were worded differently from the gold SQL, so exact match badly
+   underestimates the model.
+2. **Zero-shot ignored "output only SQL"**: 81% of answers had ``` fences or extra text.
+   `extract_sql()` rescued them for grading, but real apps would break on that output.
+3. **Valid SQL is high, accuracy much lower**: most mistakes are *logic* (wrong column,
+   filter, grouping), not syntax.
+4. **Few-shot fixed the format almost completely** (18.6% → 99.6% clean). The model
+   copies the style of the examples it sees.
+5. **Few-shot barely moved accuracy** (+3.0 points). With 500 questions that's close to
+   the noise level (about ±4%), so examples mostly teach *format*, not *SQL skill*.
+6. **Few-shot was faster, not slower**, despite a longer prompt. Time is mostly spent
+   *generating* tokens, and few-shot answers are shorter (no fences or prose). Reading
+   a long prompt on a GPU is cheap; writing each new token is the expensive part.
+
+**What fine-tuning has to do now:** few-shot already solves format, so fine-tuning must
+beat **63.8% execution accuracy** to be worth it. A secondary win: the fine-tuned model
+needs no examples in the prompt, so prompts are shorter and cheaper.
 
 ## Interview answer
 
