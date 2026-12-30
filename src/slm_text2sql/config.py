@@ -21,3 +21,11 @@ def load_config(path: str | Path, schema: type[T]) -> T:
     with open(path) as f:
         raw = yaml.safe_load(f)
     return schema.model_validate(raw)
+
+class EvalConfig(BaseModel):
+    model_id: str
+    data_dir: Path
+    results_dir: Path
+    max_new_tokens: int
+    num_shots: int
+    seed: int

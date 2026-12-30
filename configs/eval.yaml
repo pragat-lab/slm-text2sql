@@ -1,0 +1,6 @@
+model_id: Qwen/Qwen2.5-1.5B-Instruct
+data_dir: data
+results_dir: results
+max_new_tokens: 256
+num_shots: 3
+seed: 42
