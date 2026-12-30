@@ -1,3 +1,4 @@
+import json
 import logging
 from pathlib import Path
 
@@ -30,3 +31,21 @@ def save_splits(splits: dict[str, Dataset], out_dir: Path) -> None:
         path = out_dir / f"{name}.jsonl"
         split.to_json(path, lines=True)
         log.info("wrote %s (%d rows)", path, len(split))
+
+
+def save_manifest(splits: dict[str, Dataset], path: Path) -> None:
+    """Save the IDs in each split, so every machine can rebuild the exact same piles."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    manifest = {name: list(split["id"]) for name, split in splits.items()}
+    path.write_text(json.dumps(manifest) + "\n")
+    log.info("wrote split manifest %s", path)
+
+
+def load_manifest(path: Path) -> dict[str, list[int]]:
+    return json.loads(path.read_text())
+
+
+def splits_from_manifest(ds: Dataset, manifest: dict[str, list[int]]) -> dict[str, Dataset]:
+    """Pick rows by ID, in the saved order. No shuffling, so no dependence on library versions."""
+    row_of = {row_id: i for i, row_id in enumerate(ds["id"])}
+    return {name: ds.select([row_of[row_id] for row_id in ids]) for name, ids in manifest.items()}
