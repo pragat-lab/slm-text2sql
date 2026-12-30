@@ -38,6 +38,11 @@ def gold_is_usable(schema_sql: str, query: str) -> bool:
         con.close()
 
 
+def count_unusable(ds: Dataset) -> int:
+    """How many gold queries fail on THIS machine's SQLite (should be 0)."""
+    return sum(not gold_is_usable(c, q) for c, q in zip(ds["sql_context"], ds["sql"]))
+
+
 def clean(ds: Dataset) -> Dataset:
     n0 = len(ds)
     ds = dedupe(ds)

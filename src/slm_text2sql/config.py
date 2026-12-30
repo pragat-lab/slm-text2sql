@@ -14,6 +14,7 @@ class DataConfig(BaseModel):
     val_size: int
     test_size: int
     output_dir: Path
+    manifest_path: Path
 
 
 def load_config(path: str | Path, schema: type[T]) -> T:
