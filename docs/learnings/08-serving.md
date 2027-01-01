@@ -71,10 +71,42 @@ For each request:
 - Real server on the Mac with the base model: `/healthz` → ok; "names of users older
   than 30" → `SELECT name FROM users WHERE age > 30;`; blank question → `422`.
 
-## Next
+## Two services: API + model server (the production way)
 
-Swap the engine for **vLLM** and load-test with 1, 8 and 32 users at once (requests per
-second, p95 latency).
+```
+User → [FastAPI: checks, prompt, safety]  →HTTP→  [vLLM: only runs the model, on the GPU]
+        cheap CPU machine                          expensive GPU machine
+```
+
+- `inference/vllm_client.py` calls vLLM's OpenAI-style endpoint (`/v1/chat/completions`)
+  with the same messages, `temperature 0` (greedy, like the eval), and `max_tokens`.
+- It has the **same `generate(messages)`** as the in-process generator, so the API code
+  doesn't change. `VLLM_URL` set → vLLM; not set → model inside the API.
+- With vLLM, the API **doesn't queue** requests (no lock). vLLM batches them itself.
+- vLLM down or too slow → the API answers `503 model server unavailable` instead of
+  crashing.
+- `inference/types.py` holds `Generation` with no torch import, so an API that only calls
+  vLLM can run on a small machine without torch.
+
+**Why separate?** API machines are cheap and GPU machines are expensive. Each can be
+scaled and updated on its own.
+
+## Load test (`serving/loadtest.py`)
+
+Sends test questions with 1, 8 and 32 "users" at once and measures **throughput**
+(answers/second), **p50/p95 latency** (what a user waits, queue included), and **accuracy**
+(graded like the eval, to prove speed didn't cost quality).
+
+**First smoke test, Mac, model inside the API (8 questions):**
+
+| Users at once | Answers/s | p50 wait |
+|---|---|---|
+| 1 | 0.78 | 1.1 s |
+| 4 | 0.70 | 5.4 s |
+
+More users = **no more answers per second, just a longer queue.** That's the lock doing
+its job, and exactly what vLLM should fix. Real numbers (T4, 1/8/32 users, HF vs vLLM)
+come from Colab, notebook sections 9–13.
 
 ## Interview answer
 

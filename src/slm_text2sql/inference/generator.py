@@ -1,14 +1,9 @@
 import time
-from dataclasses import dataclass
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-
-@dataclass
-class Generation:
-    text: str          # what the model wrote
-    latency_s: float   # how long it took, in seconds
+from slm_text2sql.inference.types import Generation
 
 
 def pick_device() -> str:

@@ -6,7 +6,7 @@ from pathlib import Path
 import torch
 
 from slm_text2sql.config import EvalConfig
-from slm_text2sql.eval.metrics import aggregate, score_one
+from slm_text2sql.eval.metrics import aggregate, percentile, score_one
 from slm_text2sql.inference.generator import SQLGenerator
 from slm_text2sql.prompts import build_messages
 
@@ -16,12 +16,6 @@ log = logging.getLogger(__name__)
 def read_jsonl(path: Path) -> list[dict]:
     with open(path) as f:
         return [json.loads(line) for line in f]
-
-
-def percentile(values: list[float], p: float) -> float:
-    ordered = sorted(values)
-    index = min(len(ordered) - 1, round(p / 100 * (len(ordered) - 1)))
-    return ordered[index]
 
 
 def run_eval(
