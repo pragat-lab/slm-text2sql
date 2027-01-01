@@ -5,7 +5,7 @@
 **Tests:** `tests/test_encode.py`
 **Run (Colab GPU):** `python -m slm_text2sql.training`
 
-> 🚧 In progress. Training results get filled in after the Colab run.
+> ✅ Trained and evaluated. **71.4% execution accuracy**, up from 63.8% few-shot.
 
 ## What is fine-tuning?
 
@@ -92,10 +92,85 @@ SELECT ... ;<|im_end|>                       →  graded
 
 | | Value |
 |---|---|
-| Training time | ? |
-| Final train loss | ? |
-| Best eval loss (step) | ? |
+| Training time | 51.7 min on a T4 (3,107 s, 626 steps, ~3.6 s/step) |
+| Average train loss (whole run) | 0.1586 |
+| Eval loss at the end (step 626) | 0.1737 |
+| Best eval loss (step) | ? (in `trainer_state.json`) |
 | Adapter size | ? |
+
+- `train_loss` in the last line is the **average over all steps**, not the last value.
+  It includes the high loss from the start.
+- Eval loss (0.174) is close to train loss (0.159), so there's **no big overfitting**.
+  The model does about as well on unseen val questions as on the homework.
+
+## Fine-tuned eval (500 test questions, T4, greedy)
+
+| | Zero-shot | Few-shot (3) | **Fine-tuned (0 shots)** |
+|---|---|---|---|
+| Execution accuracy | 60.8% | 63.8% | **71.4%** |
+| Valid SQL | 93.2% | 94.8% | **97.4%** |
+| Exact match | 21.6% | 26.6% | **35.6%** |
+| Clean output | 18.6% | 99.6% | **100%** |
+| Latency p50 | 1.16 s | 1.00 s | 1.84 s |
+| Latency p95 | 3.02 s | 2.49 s | 4.55 s |
+| Peak GPU memory | 3.14 GB | 3.19 GB | 3.25 GB |
+
+**What it means:**
+
+1. **+7.6 points** of execution accuracy over the best baseline (63.8% → 71.4%), with
+   **no examples in the prompt**. The model learned the task itself.
+2. **100% clean output.** It learned the format, and when to stop (the graded `<|im_end|>`).
+3. **Exact match jumped the most** (26.6% → 35.6%). It learned the *style* of the gold
+   SQL too. That's a side effect, not the goal: execution accuracy is what counts.
+4. **But it got slower** (p50 1.00 s → 1.84 s). Likely reason: the adapter is loaded
+   **separately** (`PeftModel`), so every layer does extra small LoRA calculations on top of
+   the base model, for every generated token. Fix to test next: **merge** the adapter into
+   the base weights (`merge_and_unload`). Then it's a normal model again, with no extra cost.
+   **Evidence:** the outputs are the **same length** (median 93 vs 94 characters), but each
+   character takes **1.8× longer** (1.90 s vs 1.05 s per 100 characters). So it isn't
+   writing more; each token costs more. That points at the adapter. *The merge fix is
+   not yet measured.*
+5. Memory barely changed (+0.06 GB): the adapter is small.
+
+### Where did it improve? (execution accuracy by question type)
+
+| Type | n | Zero-shot | Few-shot | Fine-tuned |
+|---|---|---|---|---|
+| basic SQL | 256 | 74.2% | 76.6% | **81.6%** |
+| aggregation | 109 | 40.4% | 46.8% | **62.4%** (+15.6) |
+| single join | 73 | 58.9% | 63.0% | **67.1%** |
+| subqueries | 23 | 52.2% | 52.2% | **65.2%** |
+| window functions | 22 | 13.6% | 18.2% | 27.3% (still weak) |
+| multiple joins | 15 | 73.3% | 60.0% | 60.0% |
+| set operations | 2 | 50% | 50% | 50% |
+
+- **Biggest gain: aggregation (+15.6 points).** `GROUP BY` questions were the largest
+  weakness, and there were 1,103 of them in training.
+- **Window functions are still the weakest** (27%), with only 157 training examples.
+  The model often writes `GROUP BY` where the gold answer uses `OVER (PARTITION BY ...)`.
+- Small groups (15, 2 questions) are too small to conclude anything: 1 question = 7–50%.
+
+### Question by question vs few-shot
+
+| | Count |
+|---|---|
+| Right in both | 296 |
+| **Fixed** by fine-tuning | **61** |
+| **Broken** by fine-tuning | **23** |
+| Wrong in both | 120 |
+
+The net gain is +38 questions (61 − 23 = 38 → +7.6 points). Fine-tuning isn't
+strictly better: it broke 23 that few-shot got right. That's normal, and worth saying
+in an interview.
+
+### What's left (143 wrong)
+
+- Only **13 are invalid SQL**. Almost all mistakes are *logic*, not syntax.
+- **18 use `SELECT *`** where the gold answer names columns. Often the question is vague
+  ("List all satellites with their launch dates…"), so the strict grading also counts.
+- **Label noise** again: some gold answers are wrong or SQLite-only (e.g.
+  `SELECT name, MAX(cost) FROM Cost`), and the model's better answer is graded wrong.
+  The true accuracy is somewhat above 71.4%.
 
 ## Interview answer
 
