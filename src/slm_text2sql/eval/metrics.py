@@ -62,3 +62,10 @@ def aggregate(scores: list[dict]) -> dict:
         "exact_match": sum(s["exact"] for s in scores) / n,
         "clean_output_rate": sum(s["clean"] for s in scores) / n,
     }
+
+
+def percentile(values: list[float], p: float) -> float:
+    """The value below which p% of the values fall (e.g. p=95 -> p95 latency)."""
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, round(p / 100 * (len(ordered) - 1)))
+    return ordered[index]
