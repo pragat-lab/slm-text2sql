@@ -24,7 +24,13 @@ def percentile(values: list[float], p: float) -> float:
     return ordered[index]
 
 
-def run_eval(cfg: EvalConfig, mode: str, adapter_path: str | None = None, limit: int | None = None) -> dict:
+def run_eval(
+    cfg: EvalConfig,
+    mode: str,
+    adapter_path: str | None = None,
+    limit: int | None = None,
+    name: str | None = None,
+) -> dict:
     # 1. Load the exam questions
     test = read_jsonl(cfg.data_dir / "test.jsonl")[:limit]
 
@@ -71,7 +77,7 @@ def run_eval(cfg: EvalConfig, mode: str, adapter_path: str | None = None, limit:
 
     # 6. Save summary + every answer
     cfg.results_dir.mkdir(parents=True, exist_ok=True)
-    out_path = cfg.results_dir / f"{mode}.json"
+    out_path = cfg.results_dir / f"{name or mode}.json"
     out_path.write_text(json.dumps({"summary": summary, "records": records}, indent=2))
     log.info("saved %s", out_path)
     return summary
