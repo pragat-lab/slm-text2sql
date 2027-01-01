@@ -1,0 +1,85 @@
+# 08 · Serving the model with an API
+
+**Code:** `src/slm_text2sql/serving/` (`schemas.py`, `safety.py`, `app.py`)
+**Tests:** `tests/test_serving.py` (fake model, no GPU)
+**Run:** `SLM_MODEL=<merged folder> uvicorn slm_text2sql.serving.app:app --port 8000`
+**Try it:** open `http://localhost:8000/docs` in a browser
+
+## The words (restaurant version)
+
+| Word | Simple meaning | Restaurant |
+|---|---|---|
+| **Training** | Teaching the model | Chef goes to cooking school |
+| **Inference** | Using the model to answer one question | Chef cooks one dish |
+| **Serving** | Running inference for many people, all day, at a web address | Running the restaurant |
+| **API** | The "menu + waiter": what you can ask for, and how | Order at the counter, get your dish |
+| **Inference engine** | Software that runs the model efficiently | The kitchen equipment |
+
+### The engines
+
+| Engine | What it is | Best for |
+|---|---|---|
+| Hugging Face `transformers` | What we use now (`model.generate`) | Learning, evals. One request at a time. |
+| **vLLM** | Built for serving many users on an NVIDIA GPU | Production with a GPU |
+| **llama.cpp** | Runs models on normal computers, even without a GPU | Laptops, cheap CPU servers |
+| Ollama | Friendly app on top of llama.cpp | Running models on your own PC |
+
+- **KV cache**: while writing word 50, remember the work for words 1–49 instead of redoing
+  it. Already on by default. We don't write it; we know what it is.
+- **Batching**: answer 10 users in one go instead of one after another (vLLM).
+- **PagedAttention**: store that "remembered work" in small pages, so more users fit (vLLM).
+- **GGUF**: llama.cpp's single-file, usually compressed model format.
+- **Quantization**: compress the numbers (like a lower-quality photo): smaller, faster,
+  slightly less accurate.
+
+**We choose, configure and measure these. We don't write them ourselves.**
+
+## What the API does
+
+```
+POST /generate   {"db_schema": "CREATE TABLE ...", "question": "..."}
+             →   {"sql": "SELECT ...", "latency_s": 0.87}
+GET  /healthz →  {"status": "ok", "model": "..."}
+```
+
+For each request:
+
+1. **Check the request** (`schemas.py`): empty question, missing schema, or too long →
+   error `422` before the model is touched.
+2. **Build the prompt** with `build_messages`, the **same function as training and eval**,
+   so the model sees exactly the format it learned.
+3. **Ask the model** (`generator.py`, the same code the eval used). A lock lets one request
+   use the GPU at a time; the others wait. This queue is what vLLM removes later.
+4. **Clean the output** with `extract_sql` (removes ``` fences), same as eval.
+5. **Safety check** (`safety.py`): only a single `SELECT`/`WITH` query is returned. `DROP`,
+   `DELETE`, `UPDATE`, or a sneaky second statement (`SELECT 1; DROP TABLE x`) → `422`.
+   Strict on purpose: better to refuse a harmless query than pass a harmful one.
+
+## Design choices
+
+| Choice | Why |
+|---|---|
+| Load the model **once** at startup (`lifespan`) | Loading takes seconds; per request would be far too slow |
+| `create_app(generator=...)` | Tests pass a **fake model**: 27 tests in ~4 s, no GPU |
+| Settings from environment variables (`SLM_MODEL`) | Easy to change in Docker and Kubernetes without editing code |
+| `/healthz` | Kubernetes asks "are you alive and ready?" before sending traffic |
+| Reuse eval's prompt + generator + cleaner | No drift between what was measured and what is served |
+
+## Checked
+
+- 27 tests pass (API, bad requests, harmful output blocked, safety rules).
+- Real server on the Mac with the base model: `/healthz` → ok; "names of users older
+  than 30" → `SELECT name FROM users WHERE age > 30;`; blank question → `422`.
+
+## Next
+
+Swap the engine for **vLLM** and load-test with 1, 8 and 32 users at once (requests per
+second, p95 latency).
+
+## Interview answer
+
+> "The API is FastAPI. Requests are validated with pydantic, the model is loaded once at
+> startup, and it reuses the exact prompt builder, generator and output cleaner from
+> evaluation, so what I measured is what I serve. Every output goes through a read-only
+> check, so it can only return a single SELECT. It has a health endpoint for Kubernetes,
+> and it's tested with a fake model, so the tests run in seconds without a GPU."

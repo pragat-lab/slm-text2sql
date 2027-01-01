@@ -10,9 +10,8 @@ My notes from building this project, in plain words. One file per step.
 | 04 | [Prompts and chat templates](04-prompts.md) | ✅ Done |
 | 05 | [Metrics: how answers are graded](05-metrics.md) | ✅ Done |
 | 06 | [Baselines: zero-shot and few-shot](06-baselines.md) | ✅ Done |
-| 07 | [Fine-tuning with QLoRA](07-fine-tuning.md) | 🚧 In progress |
-| 08 | Error analysis | ⏳ |
-| 09 | Serving with FastAPI | ⏳ |
+| 07 | [Fine-tuning with QLoRA, error analysis, merging](07-fine-tuning.md) | ✅ Done |
+| 08 | [Serving: API, inference engines, safety](08-serving.md) | 🚧 In progress (vLLM next) |
 
 ## The whole project in one sentence
 
