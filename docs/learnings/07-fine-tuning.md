@@ -96,7 +96,7 @@ SELECT ... ;<|im_end|>                       →  graded
 | Average train loss (whole run) | 0.1586 |
 | Eval loss at the end (step 626) | 0.1737 |
 | Best eval loss (step) | ? (in `trainer_state.json`) |
-| Adapter size | ? |
+| Adapter size | 82 MB (vs ~3 GB full model) |
 
 - `train_loss` in the last line is the **average over all steps**, not the last value.
   It includes the high loss from the start.
@@ -128,9 +128,36 @@ SELECT ... ;<|im_end|>                       →  graded
    the base weights (`merge_and_unload`). Then it's a normal model again, with no extra cost.
    **Evidence:** the outputs are the **same length** (median 93 vs 94 characters), but each
    character takes **1.8× longer** (1.90 s vs 1.05 s per 100 characters). So it isn't
-   writing more; each token costs more. That points at the adapter. *The merge fix is
-   not yet measured.*
+   writing more; each token costs more. That points at the adapter. **Confirmed by the
+   merge below.**
 5. Memory barely changed (+0.06 GB): the adapter is small.
+
+## Merging the adapter (`training/merge.py`)
+
+**Simple version:** copy the sticky notes into the book permanently, then throw the notes
+away. You get one normal model, with nothing extra to check for every word.
+
+Steps: load the base in **fp16** (not 4-bit, which would round the corrections away) →
+attach the adapter → `merge_and_unload()` → save the model and tokenizer. The result is a
+3.09 GB folder that works like any model, with no `peft` needed to run it.
+
+| | Adapter separate | **Merged** |
+|---|---|---|
+| Execution accuracy | 71.4% | **71.8%** |
+| Valid SQL | 97.4% | 97.6% |
+| Clean output | 100% | 100% |
+| Latency p50 | 1.84 s | **0.87 s** |
+| Latency p95 | 4.55 s | **2.13 s** |
+| Peak GPU memory | 3.25 GB | 3.14 GB |
+
+- **About 2× faster**, and even faster than the original model with 3 examples (1.00 s),
+  because there are no examples to read.
+- **Accuracy unchanged.** +0.4 points = 2 questions, caused by tiny rounding differences
+  when the numbers are combined. It is *not* an improvement; don't claim it as one.
+- **Lesson:** measure, guess the cause, test the guess. The length-vs-time check pointed
+  at the adapter, and merging proved it.
+
+**Final model: 71.8% execution accuracy, p50 0.87 s, p95 2.13 s, 3.14 GB, on a free T4.**
 
 ### Where did it improve? (execution accuracy by question type)
 
