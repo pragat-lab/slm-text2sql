@@ -105,8 +105,32 @@ Sends test questions with 1, 8 and 32 "users" at once and measures **throughput*
 | 4 | 0.70 | 5.4 s |
 
 More users = **no more answers per second, just a longer queue.** That's the lock doing
-its job, and exactly what vLLM should fix. Real numbers (T4, 1/8/32 users, HF vs vLLM)
-come from Colab, notebook sections 9–13.
+its job, and exactly what vLLM should fix.
+
+**Real test: Colab T4, merged model, 128 test questions per level (2027-01-02).**
+
+A = model inside the API (Hugging Face, one request at a time).
+B = API calls vLLM (separate model server that batches requests).
+
+| Users at once | A answers/s | A p50 | A p95 | B answers/s | B p50 | B p95 |
+|---|---|---|---|---|---|---|
+| 1 | 0.98 | 0.89 s | 2.06 s | 2.09 | 0.43 s | 0.93 s |
+| 8 | 0.97 | 7.91 s | 10.69 s | 12.96 | 0.55 s | 1.05 s |
+| 32 | 0.97 | 31.76 s | 36.46 s | **29.34** | 0.88 s | **1.73 s** |
+
+Accuracy 68.0% in every row (same 128 questions), 0 errors.
+
+What it means, in plain words:
+- **A** = one cook, one dish at a time. More customers → same ~1 answer/s, longer line
+  (32 users wait ~32 s).
+- **B** = a cook who cooks many dishes together (batching). More customers → more answers/s,
+  and the wait barely grows.
+- At 32 users: **30× more throughput** (0.97 → 29.34/s) and **21× lower p95** (36.5 s → 1.7 s).
+- Even with 1 user vLLM is ~2× faster (its engine is optimised for generation).
+- Same accuracy → the speed-up cost nothing in quality.
+- 68% (not 71.8%) because it's a 128-question subset of the 500-question test set.
+
+Files: `results/loadtest_hf.json`, `results/loadtest_vllm.json` (kept local, not in git).
 
 ## Interview answer
 
@@ -114,4 +138,9 @@ come from Colab, notebook sections 9–13.
 > startup, and it reuses the exact prompt builder, generator and output cleaner from
 > evaluation, so what I measured is what I serve. Every output goes through a read-only
 > check, so it can only return a single SELECT. It has a health endpoint for Kubernetes,
-> and it's tested with a fake model, so the tests run in seconds without a GPU."
+> and it's tested with a fake model, so the tests run in seconds without a GPU.
+> The model itself runs in vLLM as a separate service; the API calls it over its
+> OpenAI-compatible endpoint. I load-tested both setups on a T4: with the model inside
+> the API, throughput stayed flat at about 1 request per second and the queue grew to a
+> 36-second p95 at 32 users. With vLLM it reached 29 requests per second with a 1.7-second
+> p95, 30 times the throughput, at the same accuracy. That's continuous batching."

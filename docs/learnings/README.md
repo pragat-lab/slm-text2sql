@@ -11,7 +11,7 @@ My notes from building this project, in plain words. One file per step.
 | 05 | [Metrics: how answers are graded](05-metrics.md) | ✅ Done |
 | 06 | [Baselines: zero-shot and few-shot](06-baselines.md) | ✅ Done |
 | 07 | [Fine-tuning with QLoRA, error analysis, merging](07-fine-tuning.md) | ✅ Done |
-| 08 | [Serving: API, inference engines, safety](08-serving.md) | 🚧 In progress (vLLM next) |
+| 08 | [Serving: API, inference engines, safety](08-serving.md) | ✅ Done |
 
 ## The whole project in one sentence
 
