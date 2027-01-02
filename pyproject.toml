@@ -1,7 +1,7 @@
 [project]
 name = "slm-text2sql"
 version = "0.1.0"
-description = "Add your description here"
+description = "QLoRA fine-tuned Qwen2.5-1.5B for text-to-SQL, served with vLLM + FastAPI"
 readme = "README.md"
 authors = [
     { name = "Pragat" }
